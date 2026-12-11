@@ -1,0 +1,13 @@
+{
+  "name": "kicksvault-sneaker-store",
+  "version": "1.0.0",
+  "description": "Online sneaker shopping web application with Node.js API and compiled GnuCOBOL backend",
+  "main": "server.js",
+  "scripts": {
+    "build": "cobc -x backend/sneaker_order.cbl -o backend/sneaker_order",
+    "start": "npm run build && node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

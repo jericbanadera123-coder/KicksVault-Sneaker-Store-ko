@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KicksVault — Branded Sneaker Store</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; background: #f6f7f9; color: #1a1a1a; }
+    h1 { margin-bottom: 0.25rem; }
+    .subtitle { color: #555; margin-top: 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+    .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem; }
+    .price { font-weight: bold; font-size: 1.1rem; margin: 0.5rem 0; }
+    .stock { font-size: 0.9rem; color: #333; }
+    .panel { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1.25rem; }
+    label { display: block; margin-top: 0.75rem; font-weight: bold; }
+    select, input[type="number"] { width: 100%; padding: 0.5rem; margin-top: 0.25rem; border-radius: 4px; border: 1px solid #bbb; box-sizing: border-box; }
+    .checkbox-row { margin-top: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+    button { margin-top: 1rem; padding: 0.65rem 1.25rem; background: #111; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+    button:hover { background: #333; }
+    .summary { margin-top: 1rem; padding: 1rem; background: #eef6ee; border-left: 4px solid #2e7d32; border-radius: 4px; display: none; }
+    .error { margin-top: 1rem; padding: 1rem; background: #fdecea; border-left: 4px solid #c62828; border-radius: 4px; display: none; }
+    code { background: #eee; padding: 0.15rem 0.35rem; border-radius: 4px; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <h1>KicksVault Sneaker Store</h1>
+  <p class="subtitle">UI + REST API + Compiled GnuCOBOL Business Logic</p>
+
+  <div id="catalog" class="grid"></div>
+
+  <div class="panel">
+    <h2>Place Order</h2>
+    <form id="orderForm">
+      <label for="productSelect">Select Sneaker</label>
+      <select id="productSelect" required></select>
+
+      <label for="quantityInput">Quantity (Pairs)</label>
+      <input id="quantityInput" type="number" min="1" value="1" required />
+
+      <div class="checkbox-row">
+        <input id="promoCheckbox" type="checkbox" />
+        <label for="promoCheckbox" style="margin:0; font-weight:normal;">
+          Apply Bundle Promo (10% off when ordering 2 or more pairs)
+        </label>
+      </div>
+
+      <button type="submit">Submit Order to COBOL</button>
+    </form>
+
+    <div id="errorBox" class="error"></div>
+    <div id="summaryBox" class="summary"></div>
+  </div>
+
+  <script>
+    const formatPeso = (cents) =>
+      "₱" + (Number(cents) / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    async function loadProducts() {
+      const res = await fetch("/api/products");
+      const data = await res.json();
+      renderCatalog(data.products);
+    }
+
+    function renderCatalog(products) {
+      const catalog = document.getElementById("catalog");
+      const select = document.getElementById("productSelect");
+      const currentVal = select.value;
+
+      catalog.innerHTML = products.map((p) => `
+        <div class="card">
+          <div><strong>${p.brand}</strong></div>
+          <div>${p.name}</div>
+          <div class="price">${formatPeso(p.priceCents)}</div>
+          <div class="stock">Size: ${p.size}</div>
+          <div class="stock">Stock Left: <strong>${p.stock}</strong></div>
+        </div>
+      `).join("");
+
+      select.innerHTML = products.map((p) => `
+        <option value="${p.id}">${p.name} — ${formatPeso(p.priceCents)} (${p.stock} left)</option>
+      `).join("");
+
+      if (currentVal) select.value = currentVal;
+    }
+
+    document.getElementById("orderForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errorBox = document.getElementById("errorBox");
+      const summaryBox = document.getElementById("summaryBox");
+      errorBox.style.display = "none";
+      summaryBox.style.display = "none";
+
+      const payload = {
+        productId: Number(document.getElementById("productSelect").value),
+        quantity: Number(document.getElementById("quantityInput").value),
+        applyPromo: document.getElementById("promoCheckbox").checked
+      };
+
+      const res = await fetch("/api/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        errorBox.textContent = data.error || "Order failed.";
+        errorBox.style.display = "block";
+        return;
+      }
+
+      const o = data.order;
+      renderCatalog(data.products);
+
+      summaryBox.innerHTML = `
+        <strong>Order Summary (Calculated by COBOL)</strong><br/>
+        Sneaker: <strong>${o.item}</strong><br/>
+        Quantity: ${o.quantity} pair(s)<br/>
+        Unit Price: ${formatPeso(o.unitPriceCents)}<br/>
+        Subtotal: ${formatPeso(o.subtotalCents)}<br/>
+        Discount: -${formatPeso(o.discountCents)}<br/>
+        <strong>Total Amount: ${formatPeso(o.totalCents)}</strong><br/>
+        Remaining Stock: ${o.stockLeft}<br/>
+        <small>COBOL Output: <code>${data.cobolRaw}</code></small>
+      `;
+      summaryBox.style.display = "block";
+    });
+
+    loadProducts();
+  </script>
+</body>
+</html>

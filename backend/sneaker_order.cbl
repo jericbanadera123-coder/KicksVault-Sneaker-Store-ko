@@ -1,0 +1,99 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. SNEAKER-ORDER.
+
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+         01 CMD-ARGS                PIC X(120) VALUE SPACES.
+         01 ARG-CHOICE-STR          PIC X(4)   VALUE SPACES.
+         01 ARG-QTY-STR             PIC X(4)   VALUE SPACES.
+         01 ARG-STOCK-STR           PIC X(4)   VALUE SPACES.
+         01 ARG-PRICE-STR           PIC X(8)   VALUE SPACES.
+         01 ARG-PROMO-STR           PIC X(4)   VALUE SPACES.
+
+         01 PRODUCT-CHOICE          PIC 9      VALUE ZERO.
+         01 ORDER-QUANTITY          PIC 99     VALUE ZERO.
+         01 STOCK-AVAILABLE         PIC 99     VALUE ZERO.
+         01 UNIT-PRICE-CENTS        PIC 9(7)   VALUE ZERO.
+         01 PROMO-FLAG              PIC 9      VALUE ZERO.
+
+         01 SUBTOTAL-CENTS          PIC 9(9)   VALUE ZERO.
+         01 DISCOUNT-CENTS          PIC 9(9)   VALUE ZERO.
+         01 FINAL-TOTAL-CENTS       PIC 9(9)   VALUE ZERO.
+         01 STOCK-LEFT              PIC 99     VALUE ZERO.
+
+         01 ITEM-NAME               PIC X(28)  VALUE SPACES.
+
+         01 DISP-SUBTOTAL           PIC Z(8)9.
+         01 DISP-DISCOUNT           PIC Z(8)9.
+         01 DISP-TOTAL              PIC Z(8)9.
+         01 DISP-STOCK-LEFT         PIC Z9.
+
+       PROCEDURE DIVISION.
+           ACCEPT CMD-ARGS FROM COMMAND-LINE.
+           UNSTRING CMD-ARGS DELIMITED BY SPACE
+               INTO ARG-CHOICE-STR
+                    ARG-QTY-STR
+                    ARG-STOCK-STR
+                    ARG-PRICE-STR
+                    ARG-PROMO-STR
+           END-UNSTRING.
+
+           MOVE FUNCTION NUMVAL(ARG-CHOICE-STR) TO PRODUCT-CHOICE.
+           MOVE FUNCTION NUMVAL(ARG-QTY-STR)    TO ORDER-QUANTITY.
+           MOVE FUNCTION NUMVAL(ARG-STOCK-STR)  TO STOCK-AVAILABLE.
+           MOVE FUNCTION NUMVAL(ARG-PRICE-STR)  TO UNIT-PRICE-CENTS.
+           MOVE FUNCTION NUMVAL(ARG-PROMO-STR)  TO PROMO-FLAG.
+
+           EVALUATE PRODUCT-CHOICE
+               WHEN 1
+                   MOVE "NIKE AIR FORCE 1 '07" TO ITEM-NAME
+               WHEN 2
+                   MOVE "ADIDAS SAMBA OG" TO ITEM-NAME
+               WHEN 3
+                   MOVE "NEW BALANCE 550" TO ITEM-NAME
+               WHEN OTHER
+                   DISPLAY "STATUS=ERROR|REASON=INVALID_PRODUCT"
+                   STOP RUN
+           END-EVALUATE.
+
+           IF STOCK-AVAILABLE = ZERO
+               DISPLAY "STATUS=ERROR|REASON=OUT_OF_STOCK"
+               STOP RUN
+           END-IF.
+
+           IF ORDER-QUANTITY = ZERO
+               DISPLAY "STATUS=ERROR|REASON=QUANTITY_MUST_BE_POSITIVE"
+               STOP RUN
+           END-IF.
+
+           IF ORDER-QUANTITY > STOCK-AVAILABLE
+               DISPLAY "STATUS=ERROR|REASON=INSUFFICIENT_STOCK"
+               STOP RUN
+           END-IF.
+
+           COMPUTE SUBTOTAL-CENTS = ORDER-QUANTITY * UNIT-PRICE-CENTS.
+
+           IF PROMO-FLAG = 1 AND ORDER-QUANTITY >= 2
+               COMPUTE DISCOUNT-CENTS = SUBTOTAL-CENTS * 10 / 100
+           ELSE
+               MOVE ZERO TO DISCOUNT-CENTS
+           END-IF.
+
+           COMPUTE FINAL-TOTAL-CENTS = SUBTOTAL-CENTS - DISCOUNT-CENTS.
+           COMPUTE STOCK-LEFT = STOCK-AVAILABLE - ORDER-QUANTITY.
+
+           MOVE SUBTOTAL-CENTS    TO DISP-SUBTOTAL.
+           MOVE DISCOUNT-CENTS    TO DISP-DISCOUNT.
+           MOVE FINAL-TOTAL-CENTS TO DISP-TOTAL.
+           MOVE STOCK-LEFT        TO DISP-STOCK-LEFT.
+
+           DISPLAY "STATUS=OK"
+               "|ITEM=" FUNCTION TRIM(ITEM-NAME)
+               "|QTY=" ORDER-QUANTITY
+               "|UNIT_CENTS=" UNIT-PRICE-CENTS
+               "|SUBTOTAL_CENTS=" FUNCTION TRIM(DISP-SUBTOTAL)
+               "|DISCOUNT_CENTS=" FUNCTION TRIM(DISP-DISCOUNT)
+               "|TOTAL_CENTS=" FUNCTION TRIM(DISP-TOTAL)
+               "|STOCK_LEFT=" FUNCTION TRIM(DISP-STOCK-LEFT).
+
+           STOP RUN.
